@@ -3,8 +3,7 @@
 ## Approach
 Iterative and incremental, with the core delivered first and extras added by priority.
 
-## Contract-first
-Before building, agree on the API contract and data model. Each layer is built against mock data and connected later.
+
 
 ## Cycle
 1. Define the contract and mock data
