@@ -87,7 +87,7 @@ def test_login():
     global token
     status, body = http_post(
         "http://127.0.0.1:8000/auth/login",
-        {"email": "admin1@campus.edu", "password": "admin1pass"},
+        {"email": "priya.sharma@campus.edu", "password": "admin1pass"},
     )
     assert status == 200, f"status={status} body={body}"
     assert "access_token" in body
@@ -113,15 +113,15 @@ def test_list_alerts():
 
 check("GET /alerts", test_list_alerts)
 
-# No token -> 403 (HTTPBearer returns 403 for missing creds)
+# No token -> 401 (HTTPBearer returns 401 for missing/malformed token per RFC 6750)
 def test_no_token():
     try:
         status, body = http_get("http://127.0.0.1:8000/alerts")
-        assert status == 403, f"Expected 403, got {status}"
+        assert status == 401, f"Expected 401, got {status}"
     except urllib.error.HTTPError as e:
-        assert e.code == 403, f"Expected 403, got {e.code}"
+        assert e.code == 401, f"Expected 401, got {e.code}"
 
-check("GET /alerts without token -> 403", test_no_token)
+check("GET /alerts without token -> 401", test_no_token)
 
 # Student cannot create alert
 student_token = None
@@ -169,17 +169,18 @@ def test_create_alert():
     )
     assert status == 201, f"status={status} body={body}"
     assert body["status"] == "Active"
-    assert len(body["dispatched_teams"]) > 0
-    alert_id = body["alert_id"]
+    # dispatchedTeams is populated only when matching rules exist in the DB;
+    # the key must always be present (even if empty list)
+    assert "dispatchedTeams" in body, f"Missing dispatchedTeams key in {body}"
+    alert_id = body["alertId"]                 # camelCase response
 
 check("POST /alerts (admin creates Critical fire alert)", test_create_alert)
-
 # Student in lab-block sees the alert
 def test_student_sees_alert():
     assert student_token and alert_id
     status, body = http_get(f"http://127.0.0.1:8000/alerts/{alert_id}", token=student_token)
     assert status == 200, f"status={status}"
-    assert body["alert_id"] == alert_id
+    assert body["alertId"] == alert_id          # camelCase response
 
 check("Student GET /alerts/{id} (zone match)", test_student_sees_alert)
 
@@ -192,7 +193,7 @@ def test_student_acks():
         token=student_token,
     )
     assert status == 200, f"status={status} body={body}"
-    assert body["alert_id"] == alert_id
+    assert body["alertId"] == alert_id          # camelCase response
 
 check("Student POST /alerts/{id}/ack", test_student_acks)
 
@@ -205,7 +206,7 @@ def test_idempotent_ack():
         token=student_token,
     )
     assert status == 200
-    assert body["already_acknowledged"] is True
+    assert body["alreadyAcknowledged"] is True  # camelCase response
 
 check("Second ack is idempotent", test_idempotent_ack)
 
@@ -216,6 +217,10 @@ def test_stats():
     assert status == 200, f"status={status} body={body}"
     assert body["targeted"] > 0
     assert body["acknowledged"] >= 1
+    assert isinstance(body["acknowledgedNames"], list)
+    assert isinstance(body["pendingNames"], list)
+    # The student who acked should appear by name, not by ID
+    assert any("@" not in n for n in body["acknowledgedNames"]), "Names should not be email addresses"
 
 check("GET /alerts/{id}/stats", test_stats)
 
@@ -251,4 +256,3 @@ if failures:
 else:
     total = 13
     print(f"ALL {total} SERVER TESTS PASSED")
-

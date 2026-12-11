@@ -1,15 +1,20 @@
-"""
-Response rules schemas.
-"""
+"""Response rules schemas — camelCase responses, snake_case requests."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, alias_generators, ConfigDict
+
+_CAMEL = ConfigDict(
+    alias_generator=alias_generators.to_camel,
+    populate_by_name=True,
+    from_attributes=True,
+    serialize_by_alias=True,
+)
 
 
 class RuleCreate(BaseModel):
     name: str = Field(..., min_length=1)
     incident_type: str
-    severity: str | None = None   # None matches any severity
-    zone: str | None = None       # None matches any zone
+    severity: str | None = None
+    zone: str | None = None
     teams: list[str] = Field(default_factory=list)
     actions: list[str] = Field(default_factory=list)
     priority: int = 100
@@ -28,6 +33,7 @@ class RuleUpdate(BaseModel):
 
 
 class RuleResponse(BaseModel):
+    model_config = _CAMEL
     id: int
     name: str
     incident_type: str
@@ -38,11 +44,9 @@ class RuleResponse(BaseModel):
     priority: int
     is_active: bool
 
-    class Config:
-        from_attributes = True
-
 
 class RuleEvaluationResult(BaseModel):
+    model_config = _CAMEL
     incident_type: str
     severity: str
     zones: list[str]

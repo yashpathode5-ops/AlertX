@@ -1,22 +1,27 @@
-"""
-Acknowledgement schemas.
-"""
+"""Acknowledgement schemas — camelCase responses."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, alias_generators, ConfigDict
 from datetime import datetime
+
+_CAMEL = ConfigDict(
+    alias_generator=alias_generators.to_camel,
+    populate_by_name=True,
+    from_attributes=True,
+    serialize_by_alias=True,
+)
 
 
 class AckResponse(BaseModel):
+    model_config = _CAMEL
     alert_id: str
     already_acknowledged: bool
     acked_at: datetime
 
-    class Config:
-        from_attributes = True
-
 
 class StatsResponse(BaseModel):
+    model_config = _CAMEL
     alert_id: str
     targeted: int
     acknowledged: int
-    pending_user_ids: list[str]  # user_id strings of pending students
+    acknowledged_names: list[str]   # e.g. ["Asha Patel", "Rajan Singh"]
+    pending_names: list[str]        # e.g. ["Vikram Joshi", "Meena Kapoor"]

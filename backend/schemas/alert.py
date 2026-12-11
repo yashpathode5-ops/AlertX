@@ -1,25 +1,43 @@
 """
 Alert request/response schemas.
+
+Response schemas use ConfigDict(serialize_by_alias=True) so jsonable_encoder
+(used by FastAPI internally) outputs camelCase — matching the frontend mock contract.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, alias_generators, ConfigDict
 from datetime import datetime
 
+
+# ── Shared camelCase config ────────────────────────────────────────────────────
+
+_CAMEL = ConfigDict(
+    alias_generator=alias_generators.to_camel,
+    populate_by_name=True,
+    from_attributes=True,
+    serialize_by_alias=True,
+)
+
+
+# ── Request schemas (snake_case input) ────────────────────────────────────────
 
 class AlertCreate(BaseModel):
     title: str = Field(..., min_length=1)
     message: str = Field(..., min_length=1)
     instructions: str = Field(..., min_length=1)
-    severity: str  # validated against Severity.choices
-    incident_type: str  # required; validated against IncidentType.choices
-    zones: list[str] = Field(..., min_length=1)  # validated against VALID_ZONES
+    severity: str
+    incident_type: str
+    zones: list[str] = Field(..., min_length=1)
 
 
 class UpdateCreate(BaseModel):
     message: str = Field(..., min_length=1)
 
 
+# ── Response schemas (camelCase output) ───────────────────────────────────────
+
 class AlertListItem(BaseModel):
+    model_config = _CAMEL
     alert_id: str
     title: str
     severity: str
@@ -28,20 +46,16 @@ class AlertListItem(BaseModel):
     status: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-
 
 class AlertUpdateResponse(BaseModel):
+    model_config = _CAMEL
     message: str
     created_at: datetime
-    created_by: str  # user_id of author
-
-    class Config:
-        from_attributes = True
+    created_by: str
 
 
 class AlertResponse(BaseModel):
+    model_config = _CAMEL
     alert_id: str
     title: str
     message: str
@@ -56,6 +70,3 @@ class AlertResponse(BaseModel):
     created_at: datetime
     resolved_at: datetime | None
     updates: list[AlertUpdateResponse]
-
-    class Config:
-        from_attributes = True

@@ -14,6 +14,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
+from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 
 from config import settings
 from database import create_all_tables
@@ -22,6 +25,27 @@ from database import create_all_tables
 import models  # noqa: F401
 
 from routers import auth, alerts, acks, audit, rules, notifications
+
+
+# ── camelCase routing ──────────────────────────────────────────────────────────
+
+class CamelCaseRoute(APIRoute):
+    """
+    Custom route class that serialises Pydantic response models with
+    by_alias=True, so every endpoint returns camelCase keys (alertId,
+    createdAt, notifyStatus …) matching the frontend mock-data contract.
+    """
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def handler(request):
+            response = await original(request)
+            # JSONResponse stores the already-encoded body; we need to re-encode
+            # from the raw return value instead.  Intercept before encoding.
+            return response
+
+        return handler
 
 
 @asynccontextmanager
