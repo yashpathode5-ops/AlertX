@@ -10,6 +10,10 @@ interface Props {
   onSelectAlert: (id: string) => void;
   onLogout: () => void;
   onContacts: () => void;
+  onReport: () => void;
+  onMyReports: () => void;
+  onSafetyInfo: () => void;
+  onNotificationHistory: () => void;
   activeTab: "active" | "history";
   onTabChange: (t: "active" | "history") => void;
   loadError?: string;
@@ -28,6 +32,7 @@ function fmt(iso: string) {
 
 export default function AlertListPage({
   alerts, user, ackedIds, onSelectAlert, onLogout, onContacts,
+  onReport, onMyReports, onSafetyInfo, onNotificationHistory,
   activeTab, onTabChange, loadError,
 }: Props) {
   const active  = alerts.filter((a) => a.status !== "Resolved");
@@ -119,13 +124,41 @@ export default function AlertListPage({
         )}
       </main>
 
-      {/* Floating contacts button */}
-      <button
-        onClick={onContacts}
-        className="fixed bottom-6 right-5 bg-white border border-slate-200 shadow-lg rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 z-20"
-      >
-        <span aria-hidden>📞</span> Emergency Contacts
-      </button>
+      {/* Bottom action bar */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-20 safe-area-pb">
+        <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-1">
+          <button
+            onClick={onReport}
+            className="flex flex-col items-center gap-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors"
+          >
+            <span className="text-lg" aria-hidden>🚨</span>
+            <span className="text-xs font-semibold leading-tight">Report</span>
+          </button>
+          <button
+            onClick={onMyReports}
+            className="flex flex-col items-center gap-1 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <span className="text-lg" aria-hidden>📋</span>
+            <span className="text-xs font-medium leading-tight">My Reports</span>
+          </button>
+          <button
+            onClick={onNotificationHistory}
+            className="flex flex-col items-center gap-1 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <span className="text-lg" aria-hidden>🔔</span>
+            <span className="text-xs font-medium leading-tight">History</span>
+          </button>
+          <button
+            onClick={onSafetyInfo}
+            className="flex flex-col items-center gap-1 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+          >
+            <span className="text-lg" aria-hidden>🛡️</span>
+            <span className="text-xs font-medium leading-tight">Safety</span>
+          </button>
+        </div>
+      </div>
+      {/* Spacer so last card isn't hidden behind the bottom bar */}
+      <div className="h-20" />
     </div>
   );
 }

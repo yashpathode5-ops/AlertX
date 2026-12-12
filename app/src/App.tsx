@@ -25,8 +25,9 @@ import {
   getAlerts, getAlert, acknowledgeAlert,
   createAlert, postUpdate, resolveAlert,
   getStats, getAuditLog, getContacts,
+  getMyDispatches,
   type User, type Alert, type Stats, type AuditEntry, type Contact,
-  type CreateAlertPayload,
+  type CreateAlertPayload, type DispatchItem,
   ApiError,
 } from "./api";
 
@@ -34,10 +35,24 @@ import LoginPage           from "./pages/LoginPage";
 import AlertListPage       from "./pages/student/AlertListPage";
 import AlertDetailPage     from "./pages/student/AlertDetailPage";
 import ContactsPage        from "./pages/student/ContactsPage";
+import ReportIncidentPage  from "./pages/student/ReportIncidentPage";
+import MyReportsPage       from "./pages/student/MyReportsPage";
+import SafetyInfoPage      from "./pages/student/SafetyInfoPage";
+import NotificationHistoryPage from "./pages/student/NotificationHistoryPage";
+import FacultyAlertListPage    from "./pages/faculty/FacultyAlertListPage";
+import ClassroomSafetyPage     from "./pages/faculty/ClassroomSafetyPage";
 import ActiveIncidentsPage from "./pages/admin/ActiveIncidentsPage";
 import CreateAlertPage     from "./pages/admin/CreateAlertPage";
 import IncidentDetailPage  from "./pages/admin/IncidentDetailPage";
 import AuditPage           from "./pages/admin/AuditPage";
+import UserManagementPage  from "./pages/admin/UserManagementPage";
+import ReportManagementPage from "./pages/admin/ReportManagementPage";
+import RulesEnginePage     from "./pages/admin/RulesEnginePage";
+import AnalyticsPage       from "./pages/admin/AnalyticsPage";
+import NotificationsPage   from "./pages/admin/NotificationsPage";
+import AssignmentListPage  from "./pages/responder/AssignmentListPage";
+import AssignmentDetailPage from "./pages/responder/AssignmentDetailPage";
+import AvailabilityPage    from "./pages/responder/AvailabilityPage";
 
 const POLL_MS  = 5000;
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -56,7 +71,7 @@ function persistAck(uid: string, alertId: string, current: Set<string>): Set<str
 
 // ── Student shell ──────────────────────────────────────────────────────────────
 
-type StudentScreen = "list" | "detail" | "contacts";
+type StudentScreen = "list" | "detail" | "contacts" | "report" | "my-reports" | "safety" | "notifications";
 
 function StudentShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [screen,     setScreen]    = useState<StudentScreen>("list");
@@ -99,6 +114,13 @@ function StudentShell({ user, onLogout }: { user: User; onLogout: () => void }) 
       setDetail(await getAlert(id));
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onLogout();
+      else if (err instanceof ApiError && err.status === 403) {
+        // Student navigated to an alert outside their zone — go back to list
+        setScreen("list");
+        setDetail(null);
+      }
+      // Other errors (network, 404): leave existing detail in place during polls,
+      // the list-level "Cannot reach server" banner will appear instead
     }
   }, [onLogout]);
 
@@ -123,13 +145,21 @@ function StudentShell({ user, onLogout }: { user: User; onLogout: () => void }) 
       // Re-fetch detail immediately so the button state updates from server
       await fetchDetail(alertId);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        // Already acked on server — just update local state
-        setAckedIds((prev) => persistAck(user.userId, alertId, prev));
-      } else if (err instanceof ApiError && err.status === 401) {
-        onLogout();
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
+          // Already acked server-side — sync local state and clear any error
+          setAckedIds((prev) => persistAck(user.userId, alertId, prev));
+        } else if (err.status === 401) {
+          onLogout();
+        } else if (err.status === 403) {
+          // Zone mismatch or resolved alert — surface the server's reason
+          setAckError(err.message || "You are not authorised to acknowledge this alert.");
+        } else {
+          // 404, 5xx, or unexpected — show server message if available
+          setAckError(err.message || "Could not send acknowledgement — please try again.");
+        }
       } else {
-        setAckError("Could not send acknowledgement — please try again.");
+        setAckError("Network error — please check your connection and try again.");
       }
     }
   }
@@ -142,6 +172,35 @@ function StudentShell({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   if (screen === "contacts")
     return <ContactsPage contacts={contacts} onBack={() => setScreen("list")} />;
+
+  if (screen === "report")
+    return (
+      <ReportIncidentPage
+        onSuccess={() => setScreen("list")}
+        onBack={() => setScreen("list")}
+      />
+    );
+
+  if (screen === "my-reports")
+    return (
+      <MyReportsPage
+        onBack={() => setScreen("list")}
+        onLogout={onLogout}
+      />
+    );
+
+  if (screen === "safety")
+    return <SafetyInfoPage onBack={() => setScreen("list")} />;
+
+  if (screen === "notifications")
+    return (
+      <NotificationHistoryPage
+        alerts={alerts}
+        ackedIds={ackedIds}
+        onSelectAlert={openDetail}
+        onBack={() => setScreen("list")}
+      />
+    );
 
   if (screen === "detail")
     return (
@@ -165,14 +224,277 @@ function StudentShell({ user, onLogout }: { user: User; onLogout: () => void }) 
       onSelectAlert={openDetail}
       onLogout={onLogout}
       onContacts={() => setScreen("contacts")}
+      onReport={() => setScreen("report")}
+      onMyReports={() => setScreen("my-reports")}
+      onSafetyInfo={() => setScreen("safety")}
+      onNotificationHistory={() => setScreen("notifications")}
       loadError={listError}
+    />
+  );
+}
+
+// ── Faculty shell ──────────────────────────────────────────────────────────────
+
+type FacultyScreen = "list" | "detail" | "report" | "my-reports" | "safety" | "notifications" | "classroom";
+
+function FacultyShell({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [screen,     setScreen]   = useState<FacultyScreen>("list");
+  const [alerts,     setAlerts]   = useState<Alert[]>([]);
+  const [detail,     setDetail]   = useState<Alert | null>(null);
+  const [ackedIds,   setAckedIds] = useState<Set<string>>(() => loadAckedIds(user.userId));
+  const [activeTab,  setActiveTab]= useState<"active" | "history">("active");
+  const [selectedId, setSelected] = useState<string | null>(null);
+  const [listError,  setListError]= useState<string | undefined>();
+  const [ackError,   setAckError] = useState<string | undefined>();
+  const listPollRef               = useRef<ReturnType<typeof setInterval> | null>(null);
+  const detailPollRef             = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── List polling ─────────────────────────────────────────────────────────────
+  const fetchList = useCallback(async () => {
+    try {
+      setAlerts(await getAlerts());
+      setListError(undefined);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onLogout();
+      else setListError("Cannot reach server — retrying…");
+    }
+  }, [onLogout]);
+
+  useEffect(() => {
+    fetchList();
+    listPollRef.current = setInterval(() => { if (!document.hidden) fetchList(); }, POLL_MS);
+    const onVisible = () => { if (!document.hidden) fetchList(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (listPollRef.current) clearInterval(listPollRef.current);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [fetchList]);
+
+  // ── Detail polling ────────────────────────────────────────────────────────────
+  const fetchDetail = useCallback(async (id: string) => {
+    try {
+      setDetail(await getAlert(id));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onLogout();
+      else if (err instanceof ApiError && err.status === 403) {
+        setScreen("list");
+        setDetail(null);
+      }
+    }
+  }, [onLogout]);
+
+  useEffect(() => {
+    if (screen !== "detail" || !selectedId) {
+      if (detailPollRef.current) clearInterval(detailPollRef.current);
+      return;
+    }
+    fetchDetail(selectedId);
+    detailPollRef.current = setInterval(
+      () => { if (!document.hidden) fetchDetail(selectedId); }, POLL_MS
+    );
+    return () => { if (detailPollRef.current) clearInterval(detailPollRef.current); };
+  }, [screen, selectedId, fetchDetail]);
+
+  // ── Acknowledge ───────────────────────────────────────────────────────────────
+  async function handleAck(alertId: string) {
+    setAckError(undefined);
+    try {
+      await acknowledgeAlert(alertId);
+      setAckedIds((prev) => persistAck(user.userId, alertId, prev));
+      await fetchDetail(alertId);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
+          setAckedIds((prev) => persistAck(user.userId, alertId, prev));
+        } else if (err.status === 401) {
+          onLogout();
+        } else if (err.status === 403) {
+          setAckError(err.message || "You are not authorised to acknowledge this alert.");
+        } else {
+          setAckError(err.message || "Could not send acknowledgement — please try again.");
+        }
+      } else {
+        setAckError("Network error — please check your connection and try again.");
+      }
+    }
+  }
+
+  function openDetail(id: string) {
+    setSelected(id);
+    setDetail(null);
+    setScreen("detail");
+  }
+
+  // Find an active alert in this faculty's zone to surface in ClassroomSafetyPage
+  const activeZoneAlert = alerts.find(
+    (a) => a.status !== "Resolved" && (a.zones.includes("campus-wide") || a.zones.includes(user.zone ?? ""))
+  );
+
+  if (screen === "report")
+    return <ReportIncidentPage onSuccess={() => setScreen("list")} onBack={() => setScreen("list")} />;
+
+  if (screen === "my-reports")
+    return <MyReportsPage onBack={() => setScreen("list")} onLogout={onLogout} />;
+
+  if (screen === "safety")
+    return <SafetyInfoPage onBack={() => setScreen("list")} />;
+
+  if (screen === "notifications")
+    return (
+      <NotificationHistoryPage
+        alerts={alerts}
+        ackedIds={ackedIds}
+        onSelectAlert={openDetail}
+        onBack={() => setScreen("list")}
+      />
+    );
+
+  if (screen === "classroom")
+    return (
+      <ClassroomSafetyPage
+        user={user}
+        onBack={() => setScreen("list")}
+        onLogout={onLogout}
+        activeAlertTitle={activeZoneAlert?.title}
+      />
+    );
+
+  if (screen === "detail")
+    return (
+      <AlertDetailPage
+        alert={detail}
+        loading={detail === null}
+        onAck={handleAck}
+        ackedIds={ackedIds}
+        ackError={ackError}
+        onBack={() => { setScreen("list"); setDetail(null); }}
+      />
+    );
+
+  return (
+    <FacultyAlertListPage
+      alerts={alerts}
+      user={user}
+      ackedIds={ackedIds}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onSelectAlert={openDetail}
+      onLogout={onLogout}
+      onReport={() => setScreen("report")}
+      onMyReports={() => setScreen("my-reports")}
+      onNotificationHistory={() => setScreen("notifications")}
+      onSafetyInfo={() => setScreen("safety")}
+      onClassroomSafety={() => setScreen("classroom")}
+      loadError={listError}
+    />
+  );
+}
+
+// ── Responder shell ────────────────────────────────────────────────────────────
+
+type ResponderScreen = "list" | "detail" | "availability";
+
+function ResponderShell({ user: initialUser, onLogout }: { user: User; onLogout: () => void }) {
+  const [user,        setUser]       = useState<User>(initialUser);
+  const [screen,      setScreen]     = useState<ResponderScreen>("list");
+  const [dispatches,  setDispatches] = useState<DispatchItem[]>([]);
+  const [detail,      setDetail]     = useState<DispatchItem | null>(null);
+  const [selectedId,  setSelected]   = useState<string | null>(null);
+  const [listError,   setListError]  = useState<string | undefined>();
+  const listPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const detailPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchList = useCallback(async () => {
+    try {
+      setDispatches(await getMyDispatches());
+      setListError(undefined);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onLogout();
+      else setListError("Cannot reach server — retrying…");
+    }
+  }, [onLogout]);
+
+  useEffect(() => {
+    fetchList();
+    listPollRef.current = setInterval(() => { if (!document.hidden) fetchList(); }, POLL_MS);
+    const onVis = () => { if (!document.hidden) fetchList(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      if (listPollRef.current) clearInterval(listPollRef.current);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [fetchList]);
+
+  const fetchDetail = useCallback(async (id: string) => {
+    // Re-fetch from list cache to avoid an extra endpoint
+    const found = dispatches.find((d) => d.dispatchId === id);
+    if (found) setDetail(found);
+  }, [dispatches]);
+
+  useEffect(() => {
+    if (screen !== "detail" || !selectedId) {
+      if (detailPollRef.current) clearInterval(detailPollRef.current);
+      return;
+    }
+    fetchDetail(selectedId);
+    detailPollRef.current = setInterval(
+      () => { if (!document.hidden) fetchDetail(selectedId); }, POLL_MS
+    );
+    return () => { if (detailPollRef.current) clearInterval(detailPollRef.current); };
+  }, [screen, selectedId, fetchDetail]);
+
+  function openDetail(id: string) {
+    setSelected(id);
+    setDetail(dispatches.find((d) => d.dispatchId === id) ?? null);
+    setScreen("detail");
+  }
+
+  function handleUpdate(updated: DispatchItem) {
+    setDetail(updated);
+    setDispatches((prev) => prev.map((d) => d.dispatchId === updated.dispatchId ? updated : d));
+  }
+
+  if (screen === "availability")
+    return (
+      <AvailabilityPage
+        user={user}
+        onBack={() => setScreen("list")}
+        onLogout={onLogout}
+        onUpdated={(avail) => {
+          setUser({ ...user, availability: avail });
+          setScreen("list");
+        }}
+      />
+    );
+
+  if (screen === "detail")
+    return (
+      <AssignmentDetailPage
+        dispatch={detail}
+        loading={detail === null}
+        onBack={() => { setScreen("list"); setDetail(null); }}
+        onUpdate={handleUpdate}
+        onLogout={onLogout}
+      />
+    );
+
+  return (
+    <AssignmentListPage
+      dispatches={dispatches}
+      user={user}
+      loadError={listError}
+      onSelect={openDetail}
+      onLogout={onLogout}
+      onHistory={() => setScreen("list")}
+      onAvailability={() => setScreen("availability")}
     />
   );
 }
 
 // ── Admin shell ────────────────────────────────────────────────────────────────
 
-type AdminScreen = "incidents" | "create" | "detail" | "audit";
+type AdminScreen = "incidents" | "create" | "detail" | "audit" | "users" | "reports" | "rules" | "analytics" | "notifications";
 
 function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [screen,      setScreen]     = useState<AdminScreen>("incidents");
@@ -332,6 +654,27 @@ function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   if (screen === "audit")
     return <AuditPage audit={auditLog} onBack={() => setScreen("incidents")} />;
 
+  if (screen === "users")
+    return <UserManagementPage onBack={() => setScreen("incidents")} onLogout={onLogout} />;
+
+  if (screen === "reports")
+    return (
+      <ReportManagementPage
+        onBack={() => setScreen("incidents")}
+        onLogout={onLogout}
+        onAlertCreated={(alertId) => { openDetail(alertId); }}
+      />
+    );
+
+  if (screen === "rules")
+    return <RulesEnginePage onBack={() => setScreen("incidents")} onLogout={onLogout} />;
+
+  if (screen === "analytics")
+    return <AnalyticsPage onBack={() => setScreen("incidents")} onLogout={onLogout} />;
+
+  if (screen === "notifications")
+    return <NotificationsPage onBack={() => setScreen("incidents")} onLogout={onLogout} />;
+
   return (
     <ActiveIncidentsPage
       alerts={alerts}
@@ -343,6 +686,11 @@ function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {
       onCreateAlert={() => { setActionError(undefined); setScreen("create"); }}
       onLogout={onLogout}
       onAudit={() => { fetchAudit(); setScreen("audit"); }}
+      onUsers={() => setScreen("users")}
+      onReports={() => setScreen("reports")}
+      onRules={() => setScreen("rules")}
+      onAnalytics={() => setScreen("analytics")}
+      onNotifications={() => setScreen("notifications")}
       loadError={listError}
     />
   );
@@ -406,6 +754,12 @@ export default function App() {
 
   if (user.role === "admin")
     return <AdminShell user={user} onLogout={handleLogout} />;
+
+  if (user.role === "faculty")
+    return <FacultyShell user={user} onLogout={handleLogout} />;
+
+  if (user.role === "responder")
+    return <ResponderShell user={user} onLogout={handleLogout} />;
 
   return <StudentShell user={user} onLogout={handleLogout} />;
 }

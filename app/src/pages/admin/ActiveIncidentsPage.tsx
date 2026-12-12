@@ -11,6 +11,11 @@ interface Props {
   onCreateAlert: () => void;
   onLogout: () => void;
   onAudit: () => void;
+  onUsers: () => void;
+  onReports: () => void;
+  onRules: () => void;
+  onAnalytics: () => void;
+  onNotifications: () => void;
   activeTab: "active" | "history";
   onTabChange: (t: "active" | "history") => void;
   loadError?: string;
@@ -22,6 +27,7 @@ function fmt(iso: string) {
 
 export default function ActiveIncidentsPage({
   alerts, stats, user, onSelect, onCreateAlert, onLogout, onAudit,
+  onUsers, onReports, onRules, onAnalytics, onNotifications,
   activeTab, onTabChange, loadError,
 }: Props) {
   const active  = alerts.filter((a) => a.status !== "Resolved");
@@ -51,9 +57,14 @@ export default function ActiveIncidentsPage({
             <span className="text-slate-500 text-sm hidden sm:block">Admin</span>
           </div>
           <div className="flex items-center gap-4">
-            <button onClick={onAudit} className="text-slate-300 hover:text-white text-sm">Audit Log</button>
+            <button onClick={onReports}       className="text-slate-300 hover:text-white text-sm">Reports</button>
+            <button onClick={onRules}         className="text-slate-300 hover:text-white text-sm">Rules</button>
+            <button onClick={onUsers}         className="text-slate-300 hover:text-white text-sm">Users</button>
+            <button onClick={onNotifications} className="text-slate-300 hover:text-white text-sm hidden sm:block">Notifications</button>
+            <button onClick={onAnalytics}     className="text-slate-300 hover:text-white text-sm hidden sm:block">Analytics</button>
+            <button onClick={onAudit}         className="text-slate-300 hover:text-white text-sm">Audit</button>
             <span className="text-slate-400 text-sm hidden sm:block">{user.name}</span>
-            <button onClick={onLogout} className="text-slate-400 hover:text-white text-sm">Sign out</button>
+            <button onClick={onLogout}        className="text-slate-400 hover:text-white text-sm">Sign out</button>
           </div>
         </div>
       </header>

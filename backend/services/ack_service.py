@@ -17,10 +17,10 @@ from models.user import User, Role
 from schemas.ack import AckResponse, StatsResponse
 
 
-def acknowledge(db: Session, alert_id: str, student: User) -> AckResponse:
+def acknowledge(db: Session, alert_id: str, current_user: User) -> AckResponse:
     """
-    Record the student's acknowledgement.
-    Checks alert exists, is not resolved, and student is in a targeted zone.
+    Record the acknowledgement for a student or faculty member.
+    Checks alert exists, is not resolved, and user is in a targeted zone.
     Idempotent: second call returns already_acknowledged=True.
     """
     alert = db.query(Alert).filter(Alert.alert_id == alert_id).first()
@@ -30,19 +30,19 @@ def acknowledge(db: Session, alert_id: str, student: User) -> AckResponse:
     if alert.status == AlertStatus.RESOLVED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Cannot acknowledge a resolved alert",
+            detail="This alert has already been resolved and cannot be acknowledged.",
         )
 
-    if "campus-wide" not in alert.zones and student.zone not in alert.zones:
+    if "campus-wide" not in alert.zones and current_user.zone not in alert.zones:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not in a targeted zone for this alert",
+            detail="This alert does not cover your zone. No acknowledgement is required.",
         )
 
     # Idempotency check
     existing = (
         db.query(Acknowledgement)
-        .filter(Acknowledgement.alert_id == alert.id, Acknowledgement.user_id == student.id)
+        .filter(Acknowledgement.alert_id == alert.id, Acknowledgement.user_id == current_user.id)
         .first()
     )
     if existing:
@@ -54,7 +54,7 @@ def acknowledge(db: Session, alert_id: str, student: User) -> AckResponse:
 
     ack = Acknowledgement(
         alert_id=alert.id,
-        user_id=student.id,
+        user_id=current_user.id,
         acked_at=datetime.now(timezone.utc),
     )
     db.add(ack)
@@ -70,7 +70,7 @@ def acknowledge(db: Session, alert_id: str, student: User) -> AckResponse:
         db.rollback()
         existing = (
             db.query(Acknowledgement)
-            .filter(Acknowledgement.alert_id == alert.id, Acknowledgement.user_id == student.id)
+            .filter(Acknowledgement.alert_id == alert.id, Acknowledgement.user_id == current_user.id)
             .first()
         )
         return AckResponse(
@@ -89,8 +89,8 @@ def get_stats(db: Session, alert_id: str) -> StatsResponse:
     if not alert:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
 
-    # All targeted students
-    q = db.query(User).filter(User.role == Role.STUDENT)
+    # All targeted students and faculty
+    q = db.query(User).filter(User.role.in_([Role.STUDENT, Role.FACULTY]))
     if "campus-wide" not in alert.zones:
         q = q.filter(User.zone.in_(alert.zones))
     targeted_users: list[User] = q.all()

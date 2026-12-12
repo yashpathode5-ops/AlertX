@@ -71,10 +71,10 @@ def dispatch(db: Session, alert: Alert) -> str:
 
 def _get_targeted_users(db: Session, zones: list[str]) -> list[User]:
     """
-    Return all student users whose zone is in the alert's zones list,
-    or all students if the alert targets "campus-wide".
+    Return all student and faculty users whose zone is in the alert's zones list,
+    or all students/faculty if the alert targets "campus-wide".
     """
-    query = db.query(User).filter(User.role == Role.STUDENT)
+    query = db.query(User).filter(User.role.in_([Role.STUDENT, Role.FACULTY]))
 
     if "campus-wide" in zones:
         return query.all()

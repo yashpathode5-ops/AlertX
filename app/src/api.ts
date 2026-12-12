@@ -22,8 +22,12 @@ export interface User {
   userId: string;
   name: string;
   email: string;
-  role: "admin" | "student";
+  role: "admin" | "student" | "faculty" | "responder";
   zone: string | null;
+  department: string | null;
+  team: string | null;
+  teamSpecialization: string | null;
+  availability: string | null;
 }
 
 export interface AlertUpdate {
@@ -173,7 +177,11 @@ export async function login(email: string, password: string): Promise<User> {
       name:   role === "admin" ? "Admin One" : "Asha Patel",
       email,
       role,
-      zone:   role === "student" ? "lab-block" : null,
+      zone:               role === "student" ? "lab-block" : null,
+      department:         null,
+      team:               null,
+      teamSpecialization: null,
+      availability:       null,
     };
     localStorage.setItem(TOKEN_KEY, "mock-token");
     localStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -290,6 +298,85 @@ export function getContacts(): Contact[] {
   return MOCK_CONTACTS;
 }
 
+// ── Incident Reports ──────────────────────────────────────────────────────────
+
+export interface IncidentReport {
+  reportId: string;
+  incidentType: string;
+  zone: string;
+  description: string;
+  contact: string | null;
+  photoDataUrl: string | null;        // base64 data-URL stored with the report
+  status: string;
+  adminNote: string | null;
+  clarificationHistory: { question: string; response: string | null; timestamp: string }[];
+  publishedAlertId: string | null;
+  submitterName: string;
+  reviewerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReportCreatePayload {
+  incident_type: string;
+  zone: string;
+  description: string;
+  contact?: string;
+  photo_data_url?: string;
+}
+
+export interface ReportStatusUpdatePayload {
+  status: string;
+  admin_note?: string;
+}
+
+export interface PublishReportPayload extends AlertCreatePayload {}
+
+export async function submitReport(payload: ReportCreatePayload): Promise<IncidentReport> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<IncidentReport>("POST", "/reports", payload);
+}
+
+export async function getMyReports(): Promise<IncidentReport[]> {
+  if (USE_MOCK) return [];
+  return req<IncidentReport[]>("GET", "/reports/mine");
+}
+
+export async function getAllReports(status?: string): Promise<IncidentReport[]> {
+  if (USE_MOCK) return [];
+  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+  return req<IncidentReport[]>("GET", `/reports${qs}`);
+}
+
+export async function getReport(reportId: string): Promise<IncidentReport> {
+  if (USE_MOCK) throw new ApiError(404, "Not found");
+  return req<IncidentReport>("GET", `/reports/${reportId}`);
+}
+
+export async function updateReportStatus(
+  reportId: string,
+  payload: ReportStatusUpdatePayload,
+): Promise<IncidentReport> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<IncidentReport>("PATCH", `/reports/${reportId}`, payload);
+}
+
+export async function submitClarification(
+  reportId: string,
+  response: string,
+): Promise<IncidentReport> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<IncidentReport>("POST", `/reports/${reportId}/clarify`, { response });
+}
+
+export async function publishReportAsAlert(
+  reportId: string,
+  payload: PublishReportPayload,
+): Promise<Alert> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<Alert>("POST", `/reports/${reportId}/publish-alert`, payload);
+}
+
 // ── Ack persistence (localStorage per user) ───────────────────────────────────
 // The backend is the source of truth, but we cache acked IDs locally so the
 // student's list page shows the ✓ badge without needing an extra endpoint.
@@ -312,4 +399,192 @@ export function saveAckedId(userId: string, alertId: string): void {
   const current = loadAckedIds(userId);
   current.add(alertId);
   localStorage.setItem(ackedKey(userId), JSON.stringify([...current]));
+}
+
+// ── User Management (admin) ───────────────────────────────────────────────────
+
+export interface UserSummary {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  zone: string | null;
+  department: string | null;
+  isActive: string;
+  createdAt: string;
+}
+
+export interface RuleItem {
+  id: number;
+  name: string;
+  incidentType: string;
+  severity: string | null;
+  zone: string | null;
+  teams: string[];
+  actions: string[];
+  priority: number;
+  isActive: boolean;
+}
+
+export interface RuleCreatePayload {
+  name: string;
+  incident_type: string;
+  severity?: string | null;
+  zone?: string | null;
+  teams: string[];
+  actions: string[];
+  priority: number;
+  is_active: boolean;
+}
+
+export interface NotificationEntry {
+  id: number;
+  alertId: string;
+  channel: string;
+  recipientUserId: string | null;
+  status: string;
+  sentAt: string;
+}
+
+// User management
+export async function listUsers(role?: string, isActive?: string, search?: string): Promise<UserSummary[]> {
+  if (USE_MOCK) return [];
+  const params = new URLSearchParams();
+  if (role)     params.set("role", role);
+  if (isActive) params.set("is_active", isActive);
+  if (search)   params.set("search", search);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return req<UserSummary[]>("GET", `/users${qs}`);
+}
+
+export async function setUserActivation(userId: string, isActive: boolean): Promise<UserSummary> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<UserSummary>("PATCH", `/users/${userId}/activation`, { is_active: isActive });
+}
+
+// Rules engine
+export async function listRules(): Promise<RuleItem[]> {
+  if (USE_MOCK) return [];
+  return req<RuleItem[]>("GET", "/rules");
+}
+
+export async function createRule(payload: RuleCreatePayload): Promise<RuleItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<RuleItem>("POST", "/rules", payload);
+}
+
+export async function updateRule(ruleId: number, payload: Partial<RuleCreatePayload>): Promise<RuleItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<RuleItem>("PUT", `/rules/${ruleId}`, payload);
+}
+
+export async function deleteRule(ruleId: number): Promise<void> {
+  if (USE_MOCK) return;
+  return req<void>("DELETE", `/rules/${ruleId}`);
+}
+
+// Notifications
+export async function getNotifications(alertId?: string): Promise<NotificationEntry[]> {
+  if (USE_MOCK) return [];
+  const qs = alertId ? `?alert_id=${encodeURIComponent(alertId)}` : "";
+  return req<NotificationEntry[]>("GET", `/notifications${qs}`);
+}
+
+// Analytics (computed on frontend from existing endpoints)
+export async function getAnalyticsSummary(): Promise<{
+  alerts: Alert[];
+  allReports: IncidentReport[];
+  auditEntries: AuditEntry[];
+}> {
+  const [alerts, allReports, auditRes] = await Promise.all([
+    getAlerts(),
+    getAllReports(),
+    req<{ total: number; items: AuditEntry[] }>("GET", "/audit?limit=500"),
+  ]);
+  return { alerts, allReports, auditEntries: auditRes.items };
+}
+
+// ── Dispatches (responder) ────────────────────────────────────────────────────
+
+export interface DispatchItem {
+  dispatchId: string;
+  alertId: string;
+  alertTitle: string;
+  alertSeverity: string;
+  alertZones: string[];
+  alertIncidentType: string;
+  alertMessage: string;
+  alertInstructions: string;
+  teamName: string;
+  status: string;
+  declineReason: string | null;
+  statusHistory: { status: string; note: string; timestamp: string; responderId: number | null }[];
+  actionsTaken: string | null;
+  resolutionNotes: string | null;
+  assistanceRequests: { text: string; timestamp: string }[];
+  handlerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getMyDispatches(activeOnly = false): Promise<DispatchItem[]> {
+  if (USE_MOCK) return [];
+  return req<DispatchItem[]>("GET", `/dispatches/mine?active_only=${activeOnly}`);
+}
+
+export async function getDispatch(dispatchId: string): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(404, "Not found");
+  return req<DispatchItem>("GET", `/dispatches/${dispatchId}`);
+}
+
+export async function acceptDispatch(dispatchId: string): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<DispatchItem>("POST", `/dispatches/${dispatchId}/accept`, {});
+}
+
+export async function declineDispatch(dispatchId: string, reason: string): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<DispatchItem>("POST", `/dispatches/${dispatchId}/decline`, { reason });
+}
+
+export async function updateDispatchStatus(
+  dispatchId: string, newStatus: string, note: string
+): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<DispatchItem>("POST", `/dispatches/${dispatchId}/status`, { new_status: newStatus, note });
+}
+
+export async function resolveDispatch(
+  dispatchId: string,
+  actionsTaken: string,
+  resolutionNotes: string,
+  photoDataUrl?: string,
+): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<DispatchItem>("POST", `/dispatches/${dispatchId}/resolve`, {
+    actions_taken: actionsTaken,
+    resolution_notes: resolutionNotes,
+    photo_data_url: photoDataUrl ?? null,
+  });
+}
+
+export async function requestDispatchAssistance(
+  dispatchId: string, text: string
+): Promise<DispatchItem> {
+  if (USE_MOCK) throw new ApiError(0, "Mock: not implemented");
+  return req<DispatchItem>("POST", `/dispatches/${dispatchId}/assistance`, { text });
+}
+
+export async function updateMyAvailability(availability: string): Promise<{ availability: string }> {
+  if (USE_MOCK) return { availability };
+  return req<{ availability: string }>("PATCH", "/dispatches/availability", { availability });
+}
+
+export async function getAllDispatches(alertId?: string, team?: string): Promise<DispatchItem[]> {
+  if (USE_MOCK) return [];
+  const params = new URLSearchParams();
+  if (alertId) params.set("alert_id", alertId);
+  if (team)    params.set("team", team);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return req<DispatchItem[]>("GET", `/dispatches${qs}`);
 }

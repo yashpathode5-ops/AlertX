@@ -16,9 +16,11 @@ from database import Base
 
 
 class Role:
-    ADMIN = "admin"
-    STUDENT = "student"
-    choices = ("admin", "student")
+    ADMIN     = "admin"
+    STUDENT   = "student"
+    FACULTY   = "faculty"
+    RESPONDER = "responder"
+    choices   = ("admin", "student", "faculty", "responder")
 
 
 class User(Base):
@@ -30,8 +32,18 @@ class User(Base):
     email = Column(String, unique=True, nullable=False, index=True)
     hashed_password = Column(String, nullable=False)
     role = Column(SAEnum(*Role.choices, name="role_enum"), nullable=False)
-    # NULL for admin accounts; required for student accounts
+    # NULL for admin accounts; zone for student/faculty
     zone = Column(String, nullable=True)
+    # Department name — set for faculty accounts; NULL for admin/student
+    department = Column(String, nullable=True)
+    # Response team — set for responder accounts; NULL for other roles
+    team = Column(String, nullable=True)
+    # Team specialization — e.g. "fire", "medical", "security", "disaster"
+    team_specialization = Column(String, nullable=True)
+    # Availability status for responders — "available" | "busy" | "off_duty"
+    availability = Column(String, nullable=True, default="available")
+    # Account active flag — False means login is blocked
+    is_active = Column(String, nullable=False, default="true")  # stored as string for SQLite ALTER TABLE compat
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships

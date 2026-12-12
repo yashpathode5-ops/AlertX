@@ -86,6 +86,10 @@ export default function LoginPage({ onLogin, error, loading }: Props) {
             <p><span className="font-medium">Student (Lab):</span> asha@campus.edu / student123</p>
             <p><span className="font-medium">Student (Library):</span> amit@campus.edu / student123</p>
             <p><span className="font-medium">Student (Hostel):</span> dev@campus.edu / student123</p>
+            <p><span className="font-medium">Faculty (Lab / CS):</span> ananya.iyer@campus.edu / faculty123</p>
+            <p><span className="font-medium">Faculty (Library / Physics):</span> suresh.nair@campus.edu / faculty123</p>
+            <p><span className="font-medium">Responder (Fire):</span> ramesh.r@campus.edu / responder123</p>
+            <p><span className="font-medium">Responder (Medical):</span> leela.s@campus.edu / responder123</p>
           </div>
           <p className="text-xs text-slate-400 mt-2">
             Routed to the correct dashboard automatically.
