@@ -23,6 +23,7 @@ from models.alert import Alert, AlertUpdate, AlertStatus, NotifyStatus, Severity
 from models.ack import Acknowledgement
 from models.notification import NotificationLog, NotificationChannel, NotificationStatus
 from models.audit import AuditLog
+from models.dispatch import Dispatch, DispatchStatus
 
 
 # ── Users ──────────────────────────────────────────────────────────────────────
@@ -146,6 +147,8 @@ def seed_alerts(db):
             "incident_type": IncidentType.EVACUATION,
             "zones": ["lab-block"],
             "status": AlertStatus.RESOLVED,
+            "dispatched_teams": ["fire_team", "security_team", "admin_team"],
+            "dispatched_actions": ["full_evacuation", "muster_roll", "notify_wardens"],
             "created_by": admin1.id,
             "created_at": now - timedelta(days=3, hours=4),
             "resolved_at": now - timedelta(days=3, hours=2),
@@ -155,6 +158,7 @@ def seed_alerts(db):
                 {"message": "All-clear issued. Lab Block is safe to re-enter. Chemistry lab will remain closed until further notice.", "created_at": now - timedelta(days=3, hours=2), "by": admin1.id},
             ],
             "ack_by": ["asha@campus.edu", "rajan@campus.edu", "priya.n@campus.edu", "vikram@campus.edu"],
+            "dispatch_status": DispatchStatus.RESOLVED,
         },
 
         # ── RESOLVED: Heavy rain advisory (yesterday) ─────────────────────────
@@ -167,6 +171,8 @@ def seed_alerts(db):
             "incident_type": IncidentType.WEATHER,
             "zones": ["campus-wide"],
             "status": AlertStatus.RESOLVED,
+            "dispatched_teams": ["admin_team"],
+            "dispatched_actions": ["weather_advisory", "secure_outdoor_equipment"],
             "created_by": admin1.id,
             "created_at": now - timedelta(days=1, hours=5),
             "resolved_at": now - timedelta(days=1),
@@ -175,6 +181,7 @@ def seed_alerts(db):
                 {"message": "Weather is clearing. Advisory will be lifted once wind speeds drop below 30 km/h.", "created_at": now - timedelta(days=1, hours=1), "by": admin1.id},
             ],
             "ack_by": ["asha@campus.edu", "amit@campus.edu", "sneha@campus.edu", "dev@campus.edu", "meera@campus.edu", "karan@campus.edu"],
+            "dispatch_status": DispatchStatus.RESOLVED,
         },
 
         # ── ACTIVE / UPDATED: Medical emergency in Hostel A (2 hours ago) ─────
@@ -187,6 +194,8 @@ def seed_alerts(db):
             "incident_type": IncidentType.MEDICAL,
             "zones": ["hostel-a"],
             "status": AlertStatus.UPDATED,
+            "dispatched_teams": ["medical_team", "admin_team"],
+            "dispatched_actions": ["call_hospital", "dispatch_ambulance", "escalate"],
             "created_by": admin2.id,
             "created_at": now - timedelta(hours=2),
             "resolved_at": None,
@@ -195,6 +204,7 @@ def seed_alerts(db):
                 {"message": "Patient has been stabilised and transported to City Hospital. Family has been notified. Corridor is now clear.", "created_at": now - timedelta(hours=1, minutes=10), "by": admin2.id},
             ],
             "ack_by": ["dev@campus.edu", "meera@campus.edu", "suresh@campus.edu"],
+            "dispatch_status": DispatchStatus.IN_PROGRESS,
         },
 
         # ── ACTIVE: Power outage in Library (45 mins ago) ─────────────────────
@@ -207,11 +217,14 @@ def seed_alerts(db):
             "incident_type": IncidentType.INFRASTRUCTURE,
             "zones": ["library"],
             "status": AlertStatus.ACTIVE,
+            "dispatched_teams": ["admin_team"],
+            "dispatched_actions": ["isolate_affected_area", "notify_maintenance"],
             "created_by": admin1.id,
             "created_at": now - timedelta(minutes=45),
             "resolved_at": None,
             "updates": [],
             "ack_by": ["amit@campus.edu", "sneha@campus.edu"],
+            "dispatch_status": DispatchStatus.ACCEPTED,
         },
 
         # ── ACTIVE: Suspicious vehicle near Admin Block (20 mins ago) ─────────
@@ -224,11 +237,14 @@ def seed_alerts(db):
             "incident_type": IncidentType.SECURITY,
             "zones": ["admin-block", "campus-wide"],
             "status": AlertStatus.ACTIVE,
+            "dispatched_teams": ["security_team"],
+            "dispatched_actions": ["increase_patrol", "monitor_cctv"],
             "created_by": admin2.id,
             "created_at": now - timedelta(minutes=20),
             "resolved_at": None,
             "updates": [],
             "ack_by": ["karan@campus.edu", "divya@campus.edu"],
+            "dispatch_status": DispatchStatus.ASSIGNED,
         },
     ]
 
@@ -243,8 +259,8 @@ def seed_alerts(db):
             zones=data["zones"],
             status=data["status"],
             notify_status=NotifyStatus.SENT,
-            dispatched_teams=[],
-            dispatched_actions=[],
+            dispatched_teams=data.get("dispatched_teams", []),
+            dispatched_actions=data.get("dispatched_actions", []),
             created_by=data["created_by"],
             created_at=data["created_at"],
             resolved_at=data.get("resolved_at"),
@@ -286,6 +302,26 @@ def seed_alerts(db):
                 status=NotificationStatus.SENT,
                 sent_at=data["created_at"],
             ))
+
+        # Create one Dispatch row per dispatched team so responders see their assignments
+        d_status = data.get("dispatch_status", DispatchStatus.ASSIGNED)
+        for team_name in data.get("dispatched_teams", []):
+            dispatch = Dispatch(
+                dispatch_id=f"d-{uuid.uuid4().hex[:8]}",
+                alert_id=alert.id,
+                team_name=team_name,
+                status=d_status,
+                status_history=[
+                    {
+                        "status": DispatchStatus.ASSIGNED,
+                        "note": "Auto-dispatched on alert creation",
+                        "timestamp": data["created_at"].isoformat(),
+                        "responder_id": None,
+                    }
+                ],
+                created_at=data["created_at"],
+            )
+            db.add(dispatch)
 
         # Audit entry
         db.add(AuditLog(
