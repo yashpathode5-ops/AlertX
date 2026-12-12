@@ -137,3 +137,68 @@ def register_admin(db: Session, name: str, email: str, password: str) -> User:
     db.commit()
     db.refresh(user)
     return user
+
+
+def register_faculty(
+    db: Session, name: str, email: str, password: str, zone: str, department: str
+) -> User:
+    """
+    Create a faculty account. Role is hard-coded to 'faculty'.
+    Faculty have a zone (their primary building) and a department.
+    Only callable from the admin-protected /auth/register-faculty route.
+    """
+    if zone not in settings.VALID_ZONES or zone == "campus-wide":
+        raise ValueError(f"Invalid zone '{zone}'. Must be one of: {settings.VALID_ZONES[1:]}")
+
+    if not department or not department.strip():
+        raise ValueError("Department is required for faculty accounts.")
+
+    if get_user_by_email(db, email):
+        raise ValueError(f"Email '{email}' is already registered")
+
+    user = User(
+        user_id=f"u-{uuid.uuid4().hex[:8]}",
+        name=name,
+        email=email.lower(),
+        hashed_password=hash_password(password),
+        role=Role.FACULTY,   # hard-coded
+        zone=zone,
+        department=department.strip(),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def register_responder(
+    db: Session, name: str, email: str, password: str, team: str, team_specialization: str
+) -> User:
+    """
+    Create a responder account. Role is hard-coded to 'responder'.
+    Responders belong to a team (e.g. 'fire_team') and have a specialization.
+    Only callable from the admin-protected /auth/register-responder route.
+    """
+    if not team or not team.strip():
+        raise ValueError("Team name is required for responder accounts.")
+    if not team_specialization or not team_specialization.strip():
+        raise ValueError("Team specialization is required for responder accounts.")
+
+    if get_user_by_email(db, email):
+        raise ValueError(f"Email '{email}' is already registered")
+
+    user = User(
+        user_id=f"u-{uuid.uuid4().hex[:8]}",
+        name=name,
+        email=email.lower(),
+        hashed_password=hash_password(password),
+        role=Role.RESPONDER,          # hard-coded
+        zone=None,
+        team=team.strip(),
+        team_specialization=team_specialization.strip(),
+        availability="available",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user

@@ -1,10 +1,10 @@
-"""
+﻿"""
 Alert and AlertUpdate ORM models.
 
-Alert lifecycle: Active → Updated (when first update posted) → Resolved.
+Alert lifecycle: Active â†’ Updated (when first update posted) â†’ Resolved.
 Resolved is final: no further updates or acknowledgements are accepted.
 
-incident_type is a required field — it drives the rules engine.
+incident_type is a required field â€” it drives the rules engine.
 dispatched_teams / dispatched_actions store the merged, deduplicated output
 of all matched response rules.
 """
@@ -82,12 +82,15 @@ class Alert(Base):
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     resolved_at = Column(DateTime, nullable=True)
+    # FK to incident_reports.report_id — set when this alert was published from a report
+    source_report_id = Column(String, nullable=True)
 
     # Relationships
     creator = relationship("User", back_populates="created_alerts", foreign_keys=[created_by])
     updates = relationship("AlertUpdate", back_populates="alert", order_by="AlertUpdate.created_at")
     acknowledgements = relationship("Acknowledgement", back_populates="alert")
     notifications = relationship("NotificationLog", back_populates="alert")
+    dispatches = relationship("Dispatch", back_populates="alert")
 
     def __repr__(self) -> str:
         return f"<Alert {self.alert_id} status={self.status}>"

@@ -19,12 +19,12 @@ from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 
 from config import settings
-from database import create_all_tables
+from database import create_all_tables, run_startup_migrations
 
 # Import all models so their tables are registered before create_all_tables().
 import models  # noqa: F401
 
-from routers import auth, alerts, acks, audit, rules, notifications
+from routers import auth, alerts, acks, audit, rules, notifications, users, dispatches
 
 
 # ── camelCase routing ──────────────────────────────────────────────────────────
@@ -50,7 +50,8 @@ class CamelCaseRoute(APIRoute):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: create tables if they don't exist
+    # Startup: migrations first (idempotent), then create any new tables
+    run_startup_migrations()
     create_all_tables()
     yield
     # Shutdown: nothing to clean up for SQLite
@@ -82,6 +83,8 @@ app.include_router(acks.router)
 app.include_router(audit.router)
 app.include_router(rules.router)
 app.include_router(notifications.router)
+app.include_router(users.router)
+app.include_router(dispatches.router)
 
 
 @app.get("/", tags=["Health"])

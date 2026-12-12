@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     ]
 
     # ------------------------------------------------------------------ Roles
-    VALID_ROLES: List[str] = ["admin", "student"]
+    VALID_ROLES: List[str] = ["admin", "student", "faculty", "responder"]
 
     # ------------------------------------------------------------------ Incident types
     VALID_INCIDENT_TYPES: List[str] = [

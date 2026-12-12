@@ -73,3 +73,74 @@ def register_admin(
 def get_me(current_user: User = Depends(get_current_user)):
     """Return the current user's profile. Role and zone are from the DB, not JWT."""
     return UserProfile.model_validate(current_user)
+
+
+@router.post(
+    "/register-faculty",
+    response_model=UserProfile,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_faculty(
+    payload: RegisterRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Admin-only. Creates a new faculty account.
+    Requires zone (primary building) and department in the payload.
+    Faculty can never be created via public registration.
+    """
+    try:
+        user = auth_service.register_faculty(
+            db,
+            payload.name,
+            payload.email,
+            payload.password,
+            payload.zone or "",
+            payload.department or "",
+        )
+        write_audit(
+            db,
+            actor_id=admin.id,
+            action="register_user",
+            detail={"role": "faculty", "created_user": user.user_id, "department": user.department},
+        )
+        db.commit()
+        return UserProfile.model_validate(user)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+@router.post(
+    "/register-responder",
+    response_model=UserProfile,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_responder(
+    payload: RegisterRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Admin-only. Creates a new responder account.
+    Requires team and team_specialization in the payload.
+    Responders can never be created via public registration.
+    """
+    try:
+        user = auth_service.register_responder(
+            db,
+            payload.name,
+            payload.email,
+            payload.password,
+            payload.team or "",
+            payload.team_specialization or "",
+        )
+        write_audit(
+            db,
+            actor_id=admin.id,
+            action="register_user",
+            detail={"role": "responder", "created_user": user.user_id, "team": user.team},
+        )
+        db.commit()
+        return UserProfile.model_validate(user)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

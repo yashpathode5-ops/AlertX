@@ -1,9 +1,9 @@
-"""
-Alert service — create, list, get, update, resolve.
+﻿"""
+Alert service â€” create, list, get, update, resolve.
 
 Zone filtering is enforced here (service layer), not at the router.
 The caller passes the full User ORM object whose role and zone were
-re-fetched from SQLite — never from the JWT payload.
+re-fetched from SQLite â€” never from the JWT payload.
 """
 
 import uuid
@@ -19,9 +19,10 @@ from schemas.alert import AlertCreate, AlertResponse, AlertListItem, AlertUpdate
 from services.audit_service import write_audit
 from services.rules_service import evaluate_rules
 from services import notification_service
+from services import dispatch_service
 
 
-# ── Validation helpers ─────────────────────────────────────────────────────────
+# â”€â”€ Validation helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def _validate_alert_input(payload: AlertCreate) -> None:
     if payload.severity not in Severity.choices:
@@ -42,7 +43,7 @@ def _validate_alert_input(payload: AlertCreate) -> None:
         )
 
 
-# ── Create ─────────────────────────────────────────────────────────────────────
+# â”€â”€ Create â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def create_alert(db: Session, payload: AlertCreate, creator: User) -> AlertResponse:
     """
@@ -77,10 +78,16 @@ def create_alert(db: Session, payload: AlertCreate, creator: User) -> AlertRespo
     db.commit()
     db.refresh(alert)
 
-    # Step 4: notifications — isolated; failure does NOT roll back the alert
+    # Step 4: notifications â€” isolated; failure does NOT roll back the alert
     notify_status = notification_service.dispatch(db, alert)
 
-    # Step 5: update notify_status on the already-committed alert
+    # Step 5: auto-dispatch to response teams (isolated; failure safe)
+    try:
+        dispatch_service.create_dispatches_for_alert(db, alert)
+    except Exception:
+        pass  # dispatch creation failure never rolls back the alert
+
+    # Step 6: update notify_status on the already-committed alert
     alert.notify_status = notify_status
     db.commit()
     db.refresh(alert)
@@ -95,7 +102,7 @@ def create_alert(db: Session, payload: AlertCreate, creator: User) -> AlertRespo
     return _to_response(alert, db)
 
 
-# ── List ───────────────────────────────────────────────────────────────────────
+# â”€â”€ List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def list_alerts(
     db: Session,
@@ -113,8 +120,8 @@ def list_alerts(
     elif alert_status == "resolved":
         query = query.filter(Alert.status == AlertStatus.RESOLVED)
 
-    if current_user.role == Role.STUDENT:
-        # Zone filtering: return alerts that include the student's zone OR campus-wide
+    if current_user.role == Role.STUDENT or current_user.role == Role.FACULTY:
+        # Zone filtering: return alerts that include the user's zone OR campus-wide
         alerts = query.order_by(Alert.created_at.desc()).all()
         alerts = [
             a for a in alerts
@@ -126,14 +133,14 @@ def list_alerts(
     return [_to_list_item(a) for a in alerts]
 
 
-# ── Get one ────────────────────────────────────────────────────────────────────
+# â”€â”€ Get one â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def get_alert(db: Session, alert_id: str, current_user: User) -> AlertResponse:
     alert = db.query(Alert).filter(Alert.alert_id == alert_id).first()
     if not alert:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
 
-    if current_user.role == Role.STUDENT:
+    if current_user.role in (Role.STUDENT, Role.FACULTY):
         if "campus-wide" not in alert.zones and current_user.zone not in alert.zones:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -143,7 +150,7 @@ def get_alert(db: Session, alert_id: str, current_user: User) -> AlertResponse:
     return _to_response(alert, db)
 
 
-# ── Add update ─────────────────────────────────────────────────────────────────
+# â”€â”€ Add update â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def add_update(
     db: Session,
@@ -174,7 +181,7 @@ def add_update(
     return _to_response(alert, db)
 
 
-# ── Resolve ────────────────────────────────────────────────────────────────────
+# â”€â”€ Resolve â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def resolve_alert(db: Session, alert_id: str, admin: User) -> AlertResponse:
     alert = db.query(Alert).filter(Alert.alert_id == alert_id).first()
@@ -194,7 +201,7 @@ def resolve_alert(db: Session, alert_id: str, admin: User) -> AlertResponse:
     return _to_response(alert, db)
 
 
-# ── Serialisation helpers ──────────────────────────────────────────────────────
+# â”€â”€ Serialisation helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 def _to_list_item(alert: Alert) -> AlertListItem:
     return AlertListItem(
@@ -232,4 +239,5 @@ def _to_response(alert: Alert, db: Session) -> AlertResponse:
         created_at=alert.created_at,
         resolved_at=alert.resolved_at,
         updates=updates,
+        source_report_id=getattr(alert, "source_report_id", None),
     )

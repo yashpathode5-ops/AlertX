@@ -29,33 +29,44 @@ from models.audit import AuditLog
 
 USERS = [
     # Admins
-    {"user_id": "u-admin-1", "name": "Dr. Priya Sharma",   "email": "priya.sharma@campus.edu",   "password": "admin1pass", "role": Role.ADMIN,   "zone": None},
-    {"user_id": "u-admin-2", "name": "Mr. Arjun Mehta",    "email": "arjun.mehta@campus.edu",    "password": "admin2pass", "role": Role.ADMIN,   "zone": None},
+    {"user_id": "u-admin-1", "name": "Dr. Priya Sharma",   "email": "priya.sharma@campus.edu",   "password": "admin1pass", "role": Role.ADMIN,   "zone": None,        "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-admin-2", "name": "Mr. Arjun Mehta",    "email": "arjun.mehta@campus.edu",    "password": "admin2pass", "role": Role.ADMIN,   "zone": None,        "department": None, "team": None, "team_specialization": None},
 
     # Lab Block students
-    {"user_id": "u-s-101", "name": "Asha Patel",       "email": "asha@campus.edu",       "password": "student123", "role": Role.STUDENT, "zone": "lab-block"},
-    {"user_id": "u-s-102", "name": "Rajan Singh",       "email": "rajan@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "lab-block"},
-    {"user_id": "u-s-103", "name": "Priya Nair",        "email": "priya.n@campus.edu",    "password": "student123", "role": Role.STUDENT, "zone": "lab-block"},
-    {"user_id": "u-s-104", "name": "Vikram Joshi",      "email": "vikram@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "lab-block"},
-    {"user_id": "u-s-105", "name": "Meena Kapoor",      "email": "meena@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "lab-block"},
+    {"user_id": "u-s-101", "name": "Asha Patel",       "email": "asha@campus.edu",       "password": "student123", "role": Role.STUDENT, "zone": "lab-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-102", "name": "Rajan Singh",       "email": "rajan@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "lab-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-103", "name": "Priya Nair",        "email": "priya.n@campus.edu",    "password": "student123", "role": Role.STUDENT, "zone": "lab-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-104", "name": "Vikram Joshi",      "email": "vikram@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "lab-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-105", "name": "Meena Kapoor",      "email": "meena@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "lab-block", "department": None, "team": None, "team_specialization": None},
 
     # Library students
-    {"user_id": "u-s-106", "name": "Amit Kumar",        "email": "amit@campus.edu",       "password": "student123", "role": Role.STUDENT, "zone": "library"},
-    {"user_id": "u-s-107", "name": "Sneha Rao",         "email": "sneha@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library"},
-    {"user_id": "u-s-108", "name": "Rahul Desai",       "email": "rahul@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library"},
-    {"user_id": "u-s-109", "name": "Kavya Reddy",       "email": "kavya@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library"},
+    {"user_id": "u-s-106", "name": "Amit Kumar",        "email": "amit@campus.edu",       "password": "student123", "role": Role.STUDENT, "zone": "library",   "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-107", "name": "Sneha Rao",         "email": "sneha@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library",   "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-108", "name": "Rahul Desai",       "email": "rahul@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library",   "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-109", "name": "Kavya Reddy",       "email": "kavya@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "library",   "department": None, "team": None, "team_specialization": None},
 
     # Hostel A students
-    {"user_id": "u-s-110", "name": "Dev Sharma",        "email": "dev@campus.edu",        "password": "student123", "role": Role.STUDENT, "zone": "hostel-a"},
-    {"user_id": "u-s-111", "name": "Meera Joshi",       "email": "meera@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "hostel-a"},
-    {"user_id": "u-s-112", "name": "Suresh Pillai",     "email": "suresh@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a"},
-    {"user_id": "u-s-113", "name": "Anjali Verma",      "email": "anjali@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a"},
-    {"user_id": "u-s-114", "name": "Nikhil Bose",       "email": "nikhil@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a"},
+    {"user_id": "u-s-110", "name": "Dev Sharma",        "email": "dev@campus.edu",        "password": "student123", "role": Role.STUDENT, "zone": "hostel-a",  "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-111", "name": "Meera Joshi",       "email": "meera@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "hostel-a",  "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-112", "name": "Suresh Pillai",     "email": "suresh@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a",  "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-113", "name": "Anjali Verma",      "email": "anjali@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a",  "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-114", "name": "Nikhil Bose",       "email": "nikhil@campus.edu",     "password": "student123", "role": Role.STUDENT, "zone": "hostel-a",  "department": None, "team": None, "team_specialization": None},
 
     # Admin Block students
-    {"user_id": "u-s-115", "name": "Karan Verma",       "email": "karan@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block"},
-    {"user_id": "u-s-116", "name": "Divya Menon",       "email": "divya@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block"},
-    {"user_id": "u-s-117", "name": "Rohit Ghosh",       "email": "rohit@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block"},
+    {"user_id": "u-s-115", "name": "Karan Verma",       "email": "karan@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-116", "name": "Divya Menon",       "email": "divya@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block", "department": None, "team": None, "team_specialization": None},
+    {"user_id": "u-s-117", "name": "Rohit Ghosh",       "email": "rohit@campus.edu",      "password": "student123", "role": Role.STUDENT, "zone": "admin-block", "department": None, "team": None, "team_specialization": None},
+
+    # Faculty
+    {"user_id": "u-f-001", "name": "Prof. Ananya Iyer",   "email": "ananya.iyer@campus.edu",   "password": "faculty123", "role": Role.FACULTY,    "zone": "lab-block",   "department": "Computer Science", "team": None, "team_specialization": None},
+    {"user_id": "u-f-002", "name": "Dr. Suresh Nair",     "email": "suresh.nair@campus.edu",   "password": "faculty123", "role": Role.FACULTY,    "zone": "library",     "department": "Physics",          "team": None, "team_specialization": None},
+    {"user_id": "u-f-003", "name": "Prof. Lakshmi Pillai","email": "lakshmi.p@campus.edu",     "password": "faculty123", "role": Role.FACULTY,    "zone": "admin-block", "department": "Administration",   "team": None, "team_specialization": None},
+
+    # Responders
+    {"user_id": "u-r-001", "name": "Cmdr. Ramesh Pillai", "email": "ramesh.r@campus.edu",      "password": "responder123", "role": Role.RESPONDER, "zone": None, "department": None, "team": "fire_team",     "team_specialization": "fire"},
+    {"user_id": "u-r-002", "name": "Dr. Leela Sharma",    "email": "leela.s@campus.edu",       "password": "responder123", "role": Role.RESPONDER, "zone": None, "department": None, "team": "medical_team",  "team_specialization": "medical"},
+    {"user_id": "u-r-003", "name": "Insp. Kabir Das",     "email": "kabir.d@campus.edu",       "password": "responder123", "role": Role.RESPONDER, "zone": None, "department": None, "team": "security_team", "team_specialization": "security"},
+    {"user_id": "u-r-004", "name": "Coord. Preethi Nair", "email": "preethi.n@campus.edu",     "password": "responder123", "role": Role.RESPONDER, "zone": None, "department": None, "team": "admin_team",    "team_specialization": "disaster"},
 ]
 
 
@@ -71,6 +82,10 @@ def seed_users(db):
             hashed_password=hash_password(data["password"]),
             role=data["role"],
             zone=data["zone"],
+            department=data.get("department"),
+            team=data.get("team"),
+            team_specialization=data.get("team_specialization"),
+            availability="available" if data["role"] == Role.RESPONDER else None,
         )
         db.add(user)
         created += 1
@@ -306,6 +321,13 @@ def main():
         print("  Student: amit@campus.edu          / student123  (library)")
         print("  Student: dev@campus.edu           / student123  (hostel-a)")
         print("  Student: karan@campus.edu         / student123  (admin-block)")
+        print("  Faculty: ananya.iyer@campus.edu   / faculty123  (lab-block, CS)")
+        print("  Faculty: suresh.nair@campus.edu   / faculty123  (library, Physics)")
+        print("  Faculty: lakshmi.p@campus.edu     / faculty123  (admin-block, Admin)")
+        print("  Responder: ramesh.r@campus.edu    / responder123  (fire_team)")
+        print("  Responder: leela.s@campus.edu     / responder123  (medical_team)")
+        print("  Responder: kabir.d@campus.edu     / responder123  (security_team)")
+        print("  Responder: preethi.n@campus.edu   / responder123  (admin_team)")
         print("  (all students use password: student123)")
     finally:
         db.close()

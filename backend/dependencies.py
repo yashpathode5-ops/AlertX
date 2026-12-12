@@ -62,6 +62,11 @@ def get_current_user(
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if str(user.is_active).lower() == "false":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated. Contact your administrator.",
+        )
     return user
 
 
@@ -81,5 +86,38 @@ def require_student(current_user: User = Depends(get_current_user)) -> User:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Student role required",
+        )
+    return current_user
+
+
+def require_faculty(current_user: User = Depends(get_current_user)) -> User:
+    """Allows only faculty accounts."""
+    if current_user.role != Role.FACULTY:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Faculty role required",
+        )
+    return current_user
+
+
+def require_student_or_faculty(current_user: User = Depends(get_current_user)) -> User:
+    """
+    Allows student OR faculty accounts.
+    Used for endpoints that both roles share (report submission, acknowledgement).
+    """
+    if current_user.role not in (Role.STUDENT, Role.FACULTY):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Student or faculty role required",
+        )
+    return current_user
+
+
+def require_responder(current_user: User = Depends(get_current_user)) -> User:
+    """Allows only responder accounts."""
+    if current_user.role != Role.RESPONDER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Responder role required",
         )
     return current_user

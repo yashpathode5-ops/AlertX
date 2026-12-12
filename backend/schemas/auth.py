@@ -35,6 +35,9 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., min_length=3)
     password: str = Field(..., min_length=8)
     zone: str | None = None
+    department: str | None = None
+    team: str | None = None
+    team_specialization: str | None = None
 
     @field_validator("email")
     @classmethod
@@ -55,3 +58,7 @@ class UserProfile(BaseModel):
     email: str
     role: str
     zone: str | None
+    department: str | None = None
+    team: str | None = None
+    team_specialization: str | None = None
+    availability: str | None = None
